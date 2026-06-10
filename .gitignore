@@ -1,0 +1,11 @@
+# Project place file
+/roblox-rng-game.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+sourcemap.json
+
+# Ajustes locales de Claude / máquina (no versionar)
+.claude/settings.local.json
