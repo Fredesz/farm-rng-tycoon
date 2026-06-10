@@ -16,6 +16,7 @@ local NotificationController = require(script.UI.NotificationController)
 local LeaderboardController  = require(script.UI.LeaderboardController)
 local TradeUIController       = require(script.UI.TradeUIController)
 local ShopController          = require(script.UI.ShopController)
+local RebirthUIController      = require(script.UI.RebirthUIController)
 
 print("[Client] ✅ Farm RNG Tycoon — Cliente listo.")
 
@@ -25,3 +26,4 @@ NotificationController.start()
 LeaderboardController.start()
 TradeUIController.start()
 ShopController.start()
+RebirthUIController.start()

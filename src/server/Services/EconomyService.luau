@@ -39,6 +39,17 @@ function EconomyService.addMoney(player: Player, amount: number)
 	} :: Types.EconomyPayload)
 end
 
+-- Fija el dinero a un valor exacto (lo usa el renacimiento al reiniciar).
+function EconomyService.setMoney(player: Player, amount: number)
+	local profile = DataService.get(player)
+	if not profile then return end
+	profile.money = amount
+	Remotes.get(Remotes.Names.EconomyUpdate):FireClient(player, {
+		money = amount,
+		delta = 0,
+	} :: Types.EconomyPayload)
+end
+
 -- Descuenta dinero. Devuelve true si había suficiente.
 function EconomyService.spendMoney(player: Player, amount: number): boolean
 	local profile = DataService.get(player)

@@ -48,7 +48,7 @@ end
 
 -- Devuelve el texto del valor según la pestaña activa.
 local function valueText(entry: any): (string, Color3)
-	if currentTab == "byMoney" then
+	if currentTab == "byMoney" or currentTab == "global" then
 		return "💰 " .. formatMoney(entry.money), GOLD
 	elseif currentTab == "byAnimals" then
 		return "🐾 " .. tostring(entry.animals), WHITE
@@ -152,11 +152,14 @@ local function buildUI()
 	rounded(panel, 12)
 
 	-- Fila de pestañas.
-	local tabs = { { key = "byMoney", text = "💰 Dinero" }, { key = "byAnimals", text = "🐾 Animales" }, { key = "byRarity", text = "⭐ Rareza" } }
+	local tabs = {
+		{ key = "byMoney", text = "💰" }, { key = "byAnimals", text = "🐾" },
+		{ key = "byRarity", text = "⭐" }, { key = "global", text = "🌍 Global" },
+	}
 	for i, tab in tabs do
 		local btn = make("TextButton", {
-			Size = UDim2.new(0.32, 0, 0, 34),
-			Position = UDim2.new((i - 1) * 0.34, 6, 0, 8),
+			Size = UDim2.new(0.24, 0, 0, 34),
+			Position = UDim2.new((i - 1) * 0.25, 6, 0, 8),
 			BackgroundColor3 = Color3.fromRGB(50, 50, 60),
 			TextColor3 = WHITE,
 			Font = Enum.Font.GothamBold,

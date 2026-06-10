@@ -24,6 +24,7 @@ local EconomyService          = require(Services.EconomyService)
 local TradingService          = require(Services.TradingService)
 local VisualEffectsService    = require(Services.VisualEffectsService)
 local GamepassService         = require(Services.GamepassService)
+local RebirthService          = require(Services.RebirthService)
 
 local RemoteHandler = {}
 
@@ -69,6 +70,7 @@ local function onPlayerReady(player: Player)
 		money     = profile.money,
 		inventory = profile.inventory,
 		stats     = profile.stats,
+		rebirths  = profile.rebirths or 0,
 		plotId    = nil, -- PlotService lo envía por su cuenta
 	} :: Types.DataLoadedPayload)
 end
@@ -91,18 +93,26 @@ local function onRollRequest(player: Player, forcedRarity: any)
 	if RunService:IsStudio() and type(forcedRarity) == "string" and Rarities.exists(forcedRarity) then
 		animal = RNGService.rollForced(forcedRarity)
 	else
-		animal = RNGService.roll(GamepassService.getLuck(player)) -- gamepass Lucky
+		-- Suerte total = suerte de gamepass × suerte permanente de renacimientos.
+		local luck = GamepassService.getLuck(player) * RebirthService.getRebirthLuck(player)
+		animal = RNGService.roll(luck)
 	end
 	profile.stats.totalRolls += 1
 	updateHighestRarity(player, animal.rarityId)
 
-	-- Auto-Sell (gamepass): los Common se venden al instante en vez de colocarse.
+	-- Decidir el destino del animal:
+	--   1) Auto-Sell (gamepass) vende los Common al instante.
+	--   2) Si la parcela está llena, se vende el excedente (evita inflar datos).
+	--   3) Si no, va al inventario y se coloca en la parcela.
 	local moneyMult = GamepassService.getMoneyMultiplier(player)
-	if GamepassService.hasAutoSell(player) and animal.rarityId == BASE_COMMON then
+	local autoSold = false
+
+	local gamepassAutoSell = GamepassService.hasAutoSell(player) and animal.rarityId == BASE_COMMON
+	if gamepassAutoSell or AnimalService.isPlotFull(player) then
 		EconomyService.addMoney(player, math.floor(AnimalService.priceOf(animal) * moneyMult))
+		autoSold = true
 	else
 		InventoryService.add(player, animal)
-		-- Auto-colocar en la parcela y renderizar el modelo 3D.
 		local okPlace = AnimalService.placeAnimal(player, animal.uid)
 		if okPlace then
 			AnimalRenderer.spawnAnimal(player, animal)
@@ -115,7 +125,8 @@ local function onRollRequest(player: Player, forcedRarity: any)
 		rarityId   = animal.rarityId,
 		animal     = animal,
 		totalRolls = profile.stats.totalRolls,
-	} :: Types.RollResultPayload)
+		autoSold   = autoSold,
+	} :: any)
 
 	pushInventory(player)
 
@@ -152,6 +163,7 @@ local function onSellAnimal(player: Player, uid: any)
 		if price > 0 then
 			EconomyService.addMoney(player, math.floor(price * GamepassService.getMoneyMultiplier(player)))
 		end
+		DataService.requestSave(player)
 	end
 	pushInventory(player)
 end
@@ -161,12 +173,11 @@ local function onSellGroup(player: Player, data: any)
 	if type(data) ~= "table" then return end
 	if type(data.speciesId) ~= "string" or type(data.rarityId) ~= "string" then return end
 
-	local total, uids = AnimalService.sellGroup(player, data.speciesId, data.rarityId)
-	for _, uid in uids do
-		AnimalRenderer.removeAnimal(player, uid)
-	end
+	local total = AnimalService.sellGroup(player, data.speciesId, data.rarityId)
+	AnimalRenderer.sync(player) -- un solo re-sync para todo el lote
 	if total > 0 then
 		EconomyService.addMoney(player, math.floor(total * GamepassService.getMoneyMultiplier(player)))
+		DataService.requestSave(player)
 	end
 	pushInventory(player)
 end
@@ -196,6 +207,11 @@ local function onGamepassDebugGrant(player: Player, key: any)
 	GamepassService.debugGrant(player, key)
 end
 
+-- Renacer.
+local function onRebirthRequest(player: Player)
+	RebirthService.rebirth(player)
+end
+
 -- ── Setup ──────────────────────────────────────────────────────────
 
 function RemoteHandler.start()
@@ -209,6 +225,7 @@ function RemoteHandler.start()
 	Remotes.get(Remotes.Names.TradeConfirm).OnServerEvent:Connect(onTradeConfirm)
 	Remotes.get(Remotes.Names.TradeCancel).OnServerEvent:Connect(onTradeCancel)
 	Remotes.get(Remotes.Names.GamepassDebugGrant).OnServerEvent:Connect(onGamepassDebugGrant)
+	Remotes.get(Remotes.Names.RebirthRequest).OnServerEvent:Connect(onRebirthRequest)
 
 	Players.PlayerAdded:Connect(onPlayerReady)
 	for _, p in Players:GetPlayers() do task.spawn(onPlayerReady, p) end

@@ -27,6 +27,7 @@ local function defaultProfile(): Types.Profile
 		money     = Economy.StartingMoney,
 		inventory = {},
 		stats     = { totalRolls = 0, totalEarned = 0, highestRarityId = nil },
+		rebirths  = 0,
 		dataVersion = GameConfig.DataVersion,
 	}
 end
@@ -45,7 +46,12 @@ local function loadProfile(userId: number): Types.Profile
 		saveEnabled = false
 		return defaultProfile()
 	end
-	return (data :: any) or defaultProfile()
+	local profile = (data :: any) or defaultProfile()
+	-- Migración: rellenar campos nuevos que perfiles antiguos no tenían.
+	if profile.rebirths == nil then
+		profile.rebirths = 0
+	end
+	return profile
 end
 
 local function saveProfile(userId: number)
@@ -87,6 +93,20 @@ end
 
 function DataService.save(player: Player)
 	saveProfile(player.UserId)
+end
+
+-- Guardado con throttle: para eventos frecuentes (vender, comerciar).
+-- Evita superar los límites de escritura del DataStore (mín. recomendado ~6s).
+local lastSaveAt: { [number]: number } = {}
+local SAVE_THROTTLE = 8
+
+function DataService.requestSave(player: Player)
+	local now = os.clock()
+	local last = lastSaveAt[player.UserId] or -math.huge
+	if now - last >= SAVE_THROTTLE then
+		lastSaveAt[player.UserId] = now
+		saveProfile(player.UserId)
+	end
 end
 
 function DataService.start()

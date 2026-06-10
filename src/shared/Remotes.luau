@@ -29,6 +29,7 @@ Remotes.Names = {
 	TradeConfirm     = "TradeConfirm",      -- confirmar / desconfirmar (bool)
 	TradeCancel      = "TradeCancel",       -- cancelar el intercambio
 	GamepassDebugGrant = "GamepassDebugGrant", -- SOLO Studio: simular compra de pase
+	RebirthRequest   = "RebirthRequest",    -- renacer
 
 	-- ── S → C ──────────────────────────────────────────────────────
 	DataLoaded          = "DataLoaded",        -- perfil completo al entrar
@@ -43,6 +44,7 @@ Remotes.Names = {
 	TradeState          = "TradeState",        -- estado actual del intercambio
 	TradeResolved       = "TradeResolved",     -- trade completado o cancelado
 	GamepassState       = "GamepassState",     -- qué pases posee el jugador
+	RebirthUpdate       = "RebirthUpdate",      -- estado de renacimiento (nº, suerte, coste)
 	LeaderboardUpdate   = "LeaderboardUpdate", -- ranking actualizado
 	GlobalAnnouncement  = "GlobalAnnouncement",-- anuncio visible para todos
 	VisualEffect        = "VisualEffect",      -- disparar efecto visual en cliente

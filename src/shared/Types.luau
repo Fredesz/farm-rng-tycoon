@@ -48,6 +48,7 @@ export type Profile = {
 	money        : number,
 	inventory    : AnimalInventory,
 	stats        : PlayerStats,
+	rebirths     : number,    -- número de renacimientos (suerte permanente)
 	dataVersion  : number,
 }
 
@@ -90,6 +91,7 @@ export type DataLoadedPayload = {
 	money      : number,
 	inventory  : AnimalInventory,
 	stats      : PlayerStats,
+	rebirths   : number,
 	plotId     : number?,
 }
 

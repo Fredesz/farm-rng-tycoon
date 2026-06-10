@@ -178,7 +178,7 @@ local function refreshMoney()
 end
 
 -- Muestra el resultado de una tirada con su color y un "pop".
-local function showResult(speciesId: string, rarityId: string)
+local function showResult(speciesId: string, rarityId: string, autoSold: boolean?)
 	local species = Animals.getById(speciesId)
 	local rarity  = Rarities.getById(rarityId)
 
@@ -188,7 +188,7 @@ local function showResult(speciesId: string, rarityId: string)
 	local color = if rarity then rarity.color else WHITE
 
 	resultSpecies.Text = emoji .. " " .. sName
-	resultRarity.Text  = rName
+	resultRarity.Text  = if autoSold then rName .. "  💰 vendido (parcela llena)" else rName
 	resultRarity.TextColor3 = color
 
 	-- Animación de aparición (pop + asentar).
@@ -230,7 +230,7 @@ function HudController.start()
 	-- Resultado de cada tirada.
 	RollController.OnRollResult:Connect(function(data)
 		totalRolls = data.totalRolls or totalRolls
-		showResult(data.speciesId, data.rarityId)
+		showResult(data.speciesId, data.rarityId, data.autoSold)
 	end)
 
 	-- Actualización de dinero (ingresos / ventas).

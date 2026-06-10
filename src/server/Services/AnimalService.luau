@@ -30,6 +30,22 @@ function AnimalService.priceOf(animal: Types.AnimalInstance): number
 	return priceFor(animal)
 end
 
+-- Cuántos animales tiene el jugador COLOCADOS en su parcela.
+function AnimalService.countPlaced(player: Player): number
+	local profile = DataService.get(player)
+	if not profile then return 0 end
+	local n = 0
+	for _, a in profile.inventory do
+		if a.placedAt ~= nil then n += 1 end
+	end
+	return n
+end
+
+-- ¿La parcela del jugador está llena?
+function AnimalService.isPlotFull(player: Player): boolean
+	return AnimalService.countPlaced(player) >= Economy.MaxAnimalsPerPlot
+end
+
 -- Coloca un animal de inventario en la parcela del jugador.
 -- Devuelve (ok, mensaje).
 function AnimalService.placeAnimal(player: Player, uid: string): (boolean, string)

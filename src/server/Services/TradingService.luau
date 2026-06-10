@@ -142,6 +142,10 @@ local function execute(session: Session)
 	pushInventory(pa)
 	pushInventory(pb)
 
+	-- Guardar ambos perfiles tras un intercambio (cambió la propiedad).
+	DataService.save(pa)
+	DataService.save(pb)
+
 	resolve(session, a, true, "¡Intercambio completado!")
 	resolve(session, b, true, "¡Intercambio completado!")
 	cleanup(session)
