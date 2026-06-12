@@ -14,8 +14,10 @@ local DataService          = require(script.Services.DataService)
 local GamepassService      = require(script.Services.GamepassService)
 local RebirthService       = require(script.Services.RebirthService)
 local PlotService          = require(script.Services.PlotService)
-local MapService           = require(script.Services.MapService)
 local AnimalRenderer       = require(script.Services.AnimalRenderer)
+-- MapService ya NO se arranca aquí: el mapa es físico (en el lugar).
+-- Para (re)generar el esqueleto editable, en la barra de comandos (Edición):
+--   require(game.ServerScriptService.Server.Services.MapService).buildEditable()
 local EconomyService       = require(script.Services.EconomyService)
 local LeaderboardService   = require(script.Services.LeaderboardService)
 local VisualEffectsService = require(script.Services.VisualEffectsService)
@@ -26,8 +28,7 @@ DataService.start()
 GamepassService.start()
 RebirthService.start()
 PlotService.start()
-MapService.start()      -- después de PlotService: usa sus posiciones de parcela
-AnimalRenderer.start()  -- después de MapService: necesita las parcelas físicas
+AnimalRenderer.start()  -- lee el mapa FÍSICO del lugar (Workspace/Map/Plots)
 EconomyService.start()
 LeaderboardService.start()
 VisualEffectsService.start()

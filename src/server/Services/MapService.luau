@@ -1,24 +1,35 @@
 --!strict
 -- MapService.luau
 -- ╔══════════════════════════════════════════════════════════════════╗
--- ║  Construye el mundo por código: lobby + 8 parcelas + spawn.       ║
--- ║  Reutiliza las posiciones que calcula PlotService (1 sola fuente).║
--- ║  IMPORTANTE: arrancar SIEMPRE después de PlotService.start().     ║
+-- ║  Genera un ESQUELETO editable del mapa (lobby + parcelas en        ║
+-- ║  cuadrícula + suelo compacto + bordes). NO se ejecuta en Play.     ║
+-- ║                                                                    ║
+-- ║  Ejecútalo en la BARRA DE COMANDOS (modo Edición):                ║
+-- ║    require(game.ServerScriptService.Server.Services.MapService)   ║
+-- ║        .buildEditable()                                            ║
+-- ║                                                                    ║
+-- ║  Regenera Workspace/Map y los bordes; redimensiona el Baseplate    ║
+-- ║  para que la zona no sea gigante. Lo que pongas en Workspace       ║
+-- ║  FUERA de "Map"/"Borders" se conserva.                            ║
 -- ╚══════════════════════════════════════════════════════════════════╝
 
 local Workspace         = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GameConfig  = require(ReplicatedStorage.Shared.Config.GameConfig)
-local PlotService = require(script.Parent.PlotService)
+local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 
 local MapService = {}
 
--- Altura (grosor) de las plataformas para que sean claramente visibles.
+-- ── Parámetros de la cuadrícula (ajústalos a gusto) ─────────────────
 local PLOT_HEIGHT  = 3
 local LOBBY_HEIGHT = 3
+local LOBBY_SIZE   = 44
+local GAP          = 14   -- separación entre parcelas
+local COLS         = 4    -- columnas de la cuadrícula
+local MARGIN       = 26   -- margen del suelo alrededor
+local BORDER_H     = 8    -- alto del borde
+local BORDER_T     = 3    -- grosor del borde
 
--- Helper para crear instancias con propiedades.
 local function make(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
 	for k, v in props do
@@ -27,123 +38,138 @@ local function make(class: string, props: { [string]: any }): any
 	return inst
 end
 
--- Colores alternos para distinguir parcelas vecinas.
 local PLOT_COLORS = {
 	Color3.fromRGB(120, 175, 95),
 	Color3.fromRGB(95, 150, 80),
 }
 
--- Detecta la altura de la cara superior del suelo (Baseplate) para apoyar
--- el mapa encima, sea cual sea su grosor.
-local function getGroundTopY(): number
+-- ── Geometría (todo derivado de los parámetros) ─────────────────────
+local stepX = GameConfig.PlotSize.X + GAP
+local stepZ = GameConfig.PlotSize.Z + GAP
+local ROWS  = math.ceil(GameConfig.MaxPlots / COLS)
+local firstRowZ = LOBBY_SIZE / 2 + 30   -- las parcelas empiezan tras el lobby
+
+local function plotPosition(plotId: number, groundY: number): Vector3
+	local i = plotId - 1
+	local col = i % COLS
+	local row = math.floor(i / COLS)
+	local x = (col - (COLS - 1) / 2) * stepX
+	local z = firstRowZ + row * stepZ
+	return Vector3.new(x, groundY + PLOT_HEIGHT / 2, z)
+end
+
+-- Dimensiones del suelo que contiene todo.
+local gridHalfW = ((COLS - 1) * stepX) / 2 + GameConfig.PlotSize.X / 2
+local zFront = -LOBBY_SIZE / 2
+local zBack  = firstRowZ + (ROWS - 1) * stepZ + GameConfig.PlotSize.Z / 2
+local islandW = gridHalfW * 2 + MARGIN * 2
+local islandD = (zBack - zFront) + MARGIN * 2
+local islandCZ = (zFront + zBack) / 2
+
+-- ── Construcción ────────────────────────────────────────────────────
+
+-- Redimensiona el Baseplate para que sea una isla compacta. Devuelve groundY.
+local function shapeGround(): number
 	local bp = Workspace:FindFirstChild("Baseplate")
 	if bp and bp:IsA("BasePart") then
+		bp.Anchored = true
+		bp.Size = Vector3.new(islandW, 4, islandD)
+		bp.Position = Vector3.new(0, -2, islandCZ)
+		bp.Color = Color3.fromRGB(85, 135, 75)
+		bp.Material = Enum.Material.Grass
 		return bp.Position.Y + bp.Size.Y / 2
 	end
-	return 0
+	-- Si no hay Baseplate, creamos una isla.
+	local island = make("Part", {
+		Name = "Island", Anchored = true,
+		Size = Vector3.new(islandW, 4, islandD),
+		Position = Vector3.new(0, -2, islandCZ),
+		Color = Color3.fromRGB(85, 135, 75), Material = Enum.Material.Grass,
+		Parent = Workspace,
+	})
+	return island.Position.Y + island.Size.Y / 2
 end
 
--- ── Lobby central ──────────────────────────────────────────────────
+-- Bordes (4 muros) alrededor de la isla.
+local function buildBorders(groundY: number)
+	local old = Workspace:FindFirstChild("Borders")
+	if old then old:Destroy() end
+	local folder = make("Model", { Name = "Borders", Parent = Workspace })
+
+	local halfW, halfD = islandW / 2, islandD / 2
+	local y = groundY + BORDER_H / 2
+	local color = Color3.fromRGB(110, 95, 80)
+
+	local walls = {
+		{ Size = Vector3.new(BORDER_T, BORDER_H, islandD), Pos = Vector3.new(-halfW, y, islandCZ) }, -- izq
+		{ Size = Vector3.new(BORDER_T, BORDER_H, islandD), Pos = Vector3.new(halfW, y, islandCZ) },  -- der
+		{ Size = Vector3.new(islandW, BORDER_H, BORDER_T), Pos = Vector3.new(0, y, islandCZ - halfD) }, -- frente
+		{ Size = Vector3.new(islandW, BORDER_H, BORDER_T), Pos = Vector3.new(0, y, islandCZ + halfD) }, -- fondo
+	}
+	for _, w in walls do
+		make("Part", { Anchored = true, Size = w.Size, Position = w.Pos, Color = color, Material = Enum.Material.WoodPlanks, Parent = folder })
+	end
+end
+
 local function buildLobby(parent: Instance, groundY: number)
-	local lobbyY = groundY + LOBBY_HEIGHT / 2
 	make("Part", {
-		Name        = "Lobby",
-		Anchored    = true,
-		Size        = Vector3.new(50, LOBBY_HEIGHT, 50),
-		Position    = Vector3.new(GameConfig.LobbyPosition.X, lobbyY, GameConfig.LobbyPosition.Z),
-		Color       = Color3.fromRGB(95, 95, 115),
-		Material    = Enum.Material.SmoothPlastic,
-		TopSurface  = Enum.SurfaceType.Smooth,
-		Parent      = parent,
+		Name = "Lobby", Anchored = true,
+		Size = Vector3.new(LOBBY_SIZE, LOBBY_HEIGHT, LOBBY_SIZE),
+		Position = Vector3.new(0, groundY + LOBBY_HEIGHT / 2, 0),
+		Color = Color3.fromRGB(95, 95, 115), Material = Enum.Material.SmoothPlastic, Parent = parent,
 	})
-
 	make("SpawnLocation", {
-		Name      = "LobbySpawn",
-		Anchored  = true,
-		Size      = Vector3.new(8, 1, 8),
-		Position  = Vector3.new(GameConfig.LobbyPosition.X, groundY + LOBBY_HEIGHT + 0.5, GameConfig.LobbyPosition.Z),
-		Color     = Color3.fromRGB(70, 130, 200),
-		Neutral   = true,
-		Duration  = 0,
-		Parent    = parent,
+		Name = "LobbySpawn", Anchored = true, Size = Vector3.new(8, 1, 8),
+		Position = Vector3.new(0, groundY + LOBBY_HEIGHT + 0.5, 0),
+		Color = Color3.fromRGB(70, 130, 200), Neutral = true, Duration = 0, Parent = parent,
 	})
 end
 
--- ── Una parcela ────────────────────────────────────────────────────
-local function buildPlot(parent: Instance, plotId: number, cframe: CFrame, groundY: number)
-	local pos = cframe.Position
-	local baseY = groundY + PLOT_HEIGHT / 2
+local function buildPlot(parent: Instance, plotId: number, groundY: number)
+	local pos = plotPosition(plotId, groundY)
 	local model = make("Model", { Name = "Plot" .. plotId, Parent = parent })
 
 	local base = make("Part", {
-		Name       = "Base",
-		Anchored   = true,
-		Size       = Vector3.new(GameConfig.PlotSize.X, PLOT_HEIGHT, GameConfig.PlotSize.Z),
-		Position   = Vector3.new(pos.X, baseY, pos.Z),
-		Color      = PLOT_COLORS[((plotId - 1) % #PLOT_COLORS) + 1],
-		Material   = Enum.Material.Grass,
-		TopSurface = Enum.SurfaceType.Smooth,
-		Parent     = model,
+		Name = "Base", Anchored = true,
+		Size = Vector3.new(GameConfig.PlotSize.X, PLOT_HEIGHT, GameConfig.PlotSize.Z),
+		Position = pos, Color = PLOT_COLORS[((plotId - 1) % #PLOT_COLORS) + 1],
+		Material = Enum.Material.Grass, Parent = model,
 	})
 	model.PrimaryPart = base
 
-	-- Poste con letrero en una esquina.
-	local signHeight = 8
 	local sign = make("Part", {
-		Name     = "Sign",
-		Anchored = true,
-		Size     = Vector3.new(1.5, signHeight, 1.5),
-		Position = Vector3.new(
-			pos.X - GameConfig.PlotSize.X / 2 + 2,
-			groundY + PLOT_HEIGHT + signHeight / 2,
-			pos.Z - GameConfig.PlotSize.Z / 2 + 2
-		),
-		Color    = Color3.fromRGB(90, 65, 45),
-		Material = Enum.Material.Wood,
-		Parent   = model,
+		Name = "Sign", Anchored = true, Size = Vector3.new(1.5, 8, 1.5),
+		Position = Vector3.new(pos.X - GameConfig.PlotSize.X / 2 + 2, groundY + PLOT_HEIGHT + 4, pos.Z - GameConfig.PlotSize.Z / 2 + 2),
+		Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood, Parent = model,
 	})
-
-	local billboard = make("BillboardGui", {
-		Name        = "Label",
-		Size        = UDim2.new(0, 200, 0, 50),
-		StudsOffset = Vector3.new(0, 3, 0),
-		AlwaysOnTop = true,
-		Parent      = sign,
-	})
+	local bb = make("BillboardGui", { Name = "Label", Size = UDim2.new(0, 200, 0, 50), StudsOffset = Vector3.new(0, 3, 0), AlwaysOnTop = true, Parent = sign })
 	make("TextLabel", {
-		Size                   = UDim2.new(1, 0, 1, 0),
-		BackgroundTransparency = 1,
-		Text                   = "Parcela " .. plotId,
-		TextColor3             = Color3.fromRGB(255, 255, 255),
-		TextStrokeTransparency = 0.3,
-		Font                   = Enum.Font.GothamBold,
-		TextScaled             = true,
-		Parent                 = billboard,
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "Parcela " .. plotId,
+		TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeTransparency = 0.3,
+		Font = Enum.Font.GothamBold, TextScaled = true, Parent = bb,
 	})
 
-	-- Carpeta donde aparecerán los animales de esta parcela (fase siguiente).
+	-- Carpeta OBLIGATORIA para los animales. No la borres.
 	make("Folder", { Name = "Animals", Parent = model })
 end
 
-function MapService.start()
-	-- Limpiar un mapa previo (por si Studio reinicia el script).
-	local old = Workspace:FindFirstChild("Map")
-	if old then old:Destroy() end
+-- Genera todo el esqueleto. EJECUTAR en la barra de comandos (Edición).
+function MapService.buildEditable()
+	local oldMap = Workspace:FindFirstChild("Map")
+	if oldMap then oldMap:Destroy() end
 
-	local groundY = getGroundTopY()
+	local groundY = shapeGround()
+	buildBorders(groundY)
+
 	local mapFolder = make("Folder", { Name = "Map", Parent = Workspace })
-
 	buildLobby(mapFolder, groundY)
-
 	local plotsFolder = make("Folder", { Name = "Plots", Parent = mapFolder })
 	for i = 1, GameConfig.MaxPlots do
-		local cf = PlotService.getPlotCFrame(i)
-		if cf then
-			buildPlot(plotsFolder, i, cf, groundY)
-		end
+		buildPlot(plotsFolder, i, groundY)
 	end
 
-	print(string.format("[Map] Mapa construido sobre Y=%.1f: lobby + %d parcelas. ✅", groundY, GameConfig.MaxPlots))
+	print(string.format("[Map] ✅ Mapa regenerado: %d parcelas en cuadrícula %d×%d, suelo %d×%d con bordes. GUARDA el lugar.",
+		GameConfig.MaxPlots, COLS, ROWS, math.floor(islandW), math.floor(islandD)))
 end
 
 return MapService

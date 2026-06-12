@@ -1,5 +1,6 @@
-# Project place file
-/roblox-rng-game.rbxlx
+# El archivo del lugar SÍ se versiona ahora: contiene el mapa físico
+# (parcelas + decoración de la Toolbox hechas a mano). Guárdalo como
+# farm-rng-tycoon.rbxlx y haz commit cuando edites el mapa.
 
 # Roblox Studio lock files
 /*.rbxlx.lock
