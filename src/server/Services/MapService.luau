@@ -172,4 +172,55 @@ function MapService.buildEditable()
 		GameConfig.MaxPlots, COLS, ROWS, math.floor(islandW), math.floor(islandD)))
 end
 
+-- Crea SOLO un cartel grande "TRADING ZONE" (no toca el resto del mapa).
+-- Ejecutar en la barra de comandos (Edición):
+--   require(game.ServerScriptService.Server.Services.MapService).buildTradingSign()
+-- Aparece en el centro; muévelo donde quieras y GUARDA el lugar.
+function MapService.buildTradingSign()
+	local old = Workspace:FindFirstChild("TradingSign")
+	if old then old:Destroy() end
+
+	-- Altura del suelo (lee el Baseplate si existe).
+	local groundY = 0
+	local bp = Workspace:FindFirstChild("Baseplate")
+	if bp and bp:IsA("BasePart") then
+		groundY = bp.Position.Y + bp.Size.Y / 2
+	end
+
+	local model = make("Model", { Name = "TradingSign", Parent = Workspace })
+
+	-- Dos postes.
+	for _, x in { -9, 9 } do
+		make("Part", {
+			Name = "Post", Anchored = true, Size = Vector3.new(1.2, 12, 1.2),
+			Position = Vector3.new(x, groundY + 6, 0),
+			Color = Color3.fromRGB(90, 65, 45), Material = Enum.Material.Wood, Parent = model,
+		})
+	end
+
+	-- Tablero.
+	local board = make("Part", {
+		Name = "Board", Anchored = true, Size = Vector3.new(22, 6, 0.6),
+		Position = Vector3.new(0, groundY + 13, 0),
+		Color = Color3.fromRGB(35, 30, 45), Material = Enum.Material.SmoothPlastic, Parent = model,
+	})
+	model.PrimaryPart = board
+
+	-- Texto en ambas caras para que se lea desde los dos lados.
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local sg = make("SurfaceGui", {
+			Name = "Text_" .. face.Name, Face = face,
+			CanvasSize = Vector2.new(440, 120), Parent = board,
+		})
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
+			Text = "🤝 TRADING ZONE", TextColor3 = Color3.fromRGB(255, 215, 0),
+			Font = Enum.Font.GothamBlack, TextScaled = true,
+			TextStrokeTransparency = 0.2, Parent = sg,
+		})
+	end
+
+	print("[Map] ✅ Cartel 'TRADING ZONE' creado en el centro. Muévelo y GUARDA el lugar.")
+end
+
 return MapService
